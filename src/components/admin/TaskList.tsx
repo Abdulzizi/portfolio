@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useTransition } from "react";
+import { useActionState, useTransition, useState } from "react";
 import { createTask, deleteTask, toggleTaskStatus } from "@/app/actions/tasks";
 
 const statusLabel: Record<string, string> = { todo: "To do", doing: "Doing", done: "Done" };
@@ -27,12 +27,13 @@ const inputStyle: React.CSSProperties = {
 };
 
 export function TaskList({ tasks, projectId }: { tasks: Task[]; projectId: string }) {
-  async function handleCreate(_prev: unknown, formData: FormData) {
-    await createTask(projectId, formData);
-    return {};
+  const [mutationError, setMutationError] = useState<string>();
+  async function handleCreate(_prev: { error?: string }, formData: FormData): Promise<{ error?: string }> {
+    setMutationError(undefined);
+    return (await createTask(projectId, formData)) ?? {};
   }
 
-  const [, action, pending] = useActionState(handleCreate, {});
+  const [state, action, pending] = useActionState(handleCreate, {});
   const [toggling, startToggle] = useTransition();
   const [deleting, startDelete] = useTransition();
 
@@ -52,15 +53,15 @@ export function TaskList({ tasks, projectId }: { tasks: Task[]; projectId: strin
       </div>
 
       <form className="admin-task-form" action={action} style={{ display: "flex", gap: "8px", marginBottom: "16px" }}>
-        <input name="title" required placeholder="New task..." style={inputStyle} />
-        <select name="priority" defaultValue="medium" style={{ ...inputStyle, flex: "none", width: "100px" }}>
+        <input aria-label="Task title" name="title" required placeholder="New task..." style={inputStyle} />
+        <select aria-label="Task priority" name="priority" defaultValue="medium" style={{ ...inputStyle, flex: "none", width: "100px" }}>
           <option value="low">Low</option>
           <option value="medium">Medium</option>
           <option value="high">High</option>
         </select>
         <button
           type="submit"
-          disabled={pending}
+          disabled={pending || toggling || deleting}
           style={{
             padding: "8px 16px",
             fontSize: "11px",
@@ -77,6 +78,8 @@ export function TaskList({ tasks, projectId }: { tasks: Task[]; projectId: strin
           Add
         </button>
       </form>
+
+      {(mutationError ?? state.error) && <p role="alert" style={{ color: "var(--danger)" }}>{mutationError ?? state.error}</p>}
 
       {tasks.length === 0 ? (
         <div style={{ padding: "20px", border: "1px solid var(--line)", textAlign: "center", fontFamily: "var(--font-geist-mono), monospace", fontSize: "12px", color: "var(--muted)" }}>
@@ -108,8 +111,8 @@ export function TaskList({ tasks, projectId }: { tasks: Task[]; projectId: strin
                       ? "in progress"
                       : "done"
                 }`}
-                onClick={() => startToggle(async () => { await toggleTaskStatus(t.id, projectId); })}
-                disabled={toggling}
+                onClick={() => startToggle(async () => { setMutationError(undefined); const result = await toggleTaskStatus(t.id, projectId); if (result?.error) setMutationError(result.error); })}
+                disabled={pending || toggling || deleting}
                 style={{
                   width: "18px",
                   height: "18px",
@@ -149,10 +152,10 @@ export function TaskList({ tasks, projectId }: { tasks: Task[]; projectId: strin
                 aria-label={`Delete ${t.title}`}
                 onClick={() => {
                   if (window.confirm("Delete this task?")) {
-                    startDelete(async () => { await deleteTask(t.id, projectId); });
+                    startDelete(async () => { setMutationError(undefined); const result = await deleteTask(t.id, projectId); if (result?.error) setMutationError(result.error); });
                   }
                 }}
-                disabled={deleting}
+                disabled={pending || toggling || deleting}
                 style={{
                   padding: "4px 8px",
                   fontSize: "10px",

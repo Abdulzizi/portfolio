@@ -21,6 +21,7 @@ model Project {
   isFeatured   Boolean   @default(false) @map("is_featured")
   repoUrl      String?   @map("repo_url")
   liveUrl      String?   @map("live_url")
+  content      Json?
   privateNotes String?   @map("private_notes")
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
@@ -130,4 +131,13 @@ enum PostStatus {
   draft
   scheduled
   published
+}
+
+model LoginRateLimit {
+  key String @id
+  count Int
+  expiresAt DateTime @map("expires_at")
+
+  @@index([expiresAt])
+  @@map("login_rate_limits")
 }

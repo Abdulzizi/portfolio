@@ -1,4 +1,4 @@
-import { generateHTML } from "@tiptap/core";
+import { generateHTML } from "@tiptap/html/server";
 import type { JSONContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import TiptapLink from "@tiptap/extension-link";
@@ -12,7 +12,7 @@ export function renderContent(content: unknown): string | null {
 
   try {
     const html = generateHTML(json, [
-      StarterKit.configure({ heading: { levels: [2, 3] } }),
+      StarterKit.configure({ heading: { levels: [2, 3] }, link: false }),
       TiptapLink,
       TiptapImage,
     ]);

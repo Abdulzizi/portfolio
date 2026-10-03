@@ -13,20 +13,21 @@ if (!jwtSecret || !adminEmail || !adminHash) {
   );
 }
 // Narrowed to string by the guard above; captured so closures below keep it.
-const ADMIN_EMAIL = adminEmail;
+const ADMIN_EMAIL = adminEmail.trim().toLowerCase();
 const ADMIN_HASH = adminHash;
 const secret = new TextEncoder().encode(jwtSecret);
 export const COOKIE_NAME = "admin_session";
+const SESSION_VERSION = process.env.ADMIN_SESSION_VERSION || "1";
 
 export async function verifyCredentials(email: string, password: string) {
   // Always run bcrypt.compare, even for a wrong email, so response time
   // doesn't reveal whether the email matched (user-enumeration oracle).
   const passwordOk = await bcrypt.compare(password, ADMIN_HASH);
-  return passwordOk && email === ADMIN_EMAIL;
+  return passwordOk && email.trim().toLowerCase() === ADMIN_EMAIL;
 }
 
 export async function signSessionToken() {
-  return new SignJWT({ role: "admin" })
+  return new SignJWT({ role: "admin", sessionVersion: SESSION_VERSION })
     .setProtectedHeader({ alg: "HS256" })
     .setExpirationTime("7d")
     .setIssuedAt()
@@ -39,7 +40,7 @@ export async function verifySessionToken(token: string) {
     const { payload } = await jwtVerify(token, secret, {
       algorithms: ["HS256"],
     });
-    if (payload.role !== "admin") return null;
+    if (payload.role !== "admin" || payload.sessionVersion !== SESSION_VERSION) return null;
     return payload;
   } catch {
     return null;

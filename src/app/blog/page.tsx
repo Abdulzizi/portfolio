@@ -1,3 +1,5 @@
+import { paginate } from "@/lib/pagination";
+import { Pagination } from "@/components/Pagination";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/db";
 import Link from "next/link";
@@ -5,17 +7,32 @@ import { TopBar } from "@/components/TopBar";
 import { PublicFooter } from "@/components/PublicFooter";
 import { formatDate } from "@/lib/format-date";
 
-export const metadata: Metadata = {
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ page?: string | string[] }> }): Promise<Metadata> {
+  const pageInput = (await searchParams).page;
+  const count = await prisma.post.count({ where: { status: "published" } });
+  const { page } = paginate(pageInput, count);
+  const url = page > 1 ? `/blog?page=${page}` : "/blog";
+  return {
   title: "Blog",
+  description: "Things I learned while making software behave.",
+  alternates: { canonical: url },
+  openGraph: { title: "Blog | A. J. Azizi", description: "Things I learned while making software behave.", url, type: "website" },
+  twitter: { card: "summary_large_image", title: "Blog | A. J. Azizi", description: "Things I learned while making software behave." },
 };
+}
 
 export const revalidate = 60;
 
-export default async function BlogPage() {
+export default async function BlogPage({ searchParams }: { searchParams: Promise<{ page?: string | string[] }> }) {
+  const pageInput = (await searchParams).page;
+  const count = await prisma.post.count({ where: { status: "published" } });
+  const { page, pageSize, totalPages, skip } = paginate(pageInput, count);
   const posts = await prisma.post.findMany({
     where: { status: "published" },
-    orderBy: { publishedAt: "desc" },
-    include: { tags: { include: { tag: true } } },
+    orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
+    skip,
+    take: pageSize,
+    select: { id: true, slug: true, title: true, excerpt: true, readingTime: true, publishedAt: true, tags: { select: { tag: { select: { id: true, name: true } } } } },
   });
 
   return (
@@ -27,9 +44,9 @@ export default async function BlogPage() {
           <h1>Loose thoughts,<br /><i>held together.</i></h1>
           <p className="public-deck">Things I learned while making software behave.</p>
           <p className="public-count">
-            {posts.length === 0
+            {count === 0
               ? "No entries"
-              : `${String(posts.length).padStart(2, "0")} entries`}
+              : `${String(count).padStart(2, "0")} entries`}
           </p>
         </header>
 
@@ -70,6 +87,7 @@ export default async function BlogPage() {
             </div>
           )}
         </section>
+        <Pagination page={page} totalPages={totalPages} href="/blog" />
       </main>
 
       <PublicFooter />

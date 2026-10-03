@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useTransition } from "react";
 import {
   createProject,
   updateProject,
@@ -9,6 +9,8 @@ import {
 import { useState } from "react";
 import { labelStyle, inputStyle, selectStyle } from "./admin-styles";
 import { FormStatus } from "./FormStatus";
+import { TipTapEditor } from "./TipTapEditor";
+import type { JSONContent } from "@tiptap/react";
 import { PROJECT_TINTS } from "@/lib/project-art-variant";
 
 type Project = {
@@ -24,17 +26,22 @@ type Project = {
   repoUrl: string | null;
   liveUrl: string | null;
   privateNotes: string | null;
+  content?: unknown;
   isFeatured: boolean;
 } | null;
 
 export function ProjectForm({ project }: { project?: Project }) {
   const isEdit = !!project;
   const [saved, setSaved] = useState(false);
+  const [deleteError, setDeleteError] = useState<string>();
+  const [deleting, startDelete] = useTransition();
 
   async function handleSubmit(
     _prev: { error?: string },
     formData: FormData,
   ): Promise<{ error?: string }> {
+    setDeleteError(undefined);
+    setSaved(false);
     if (isEdit) {
       const result = await updateProject(project!.id, formData);
       if (result?.error) return result;
@@ -69,27 +76,27 @@ export function ProjectForm({ project }: { project?: Project }) {
         style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}
       >
         <div style={{ gridColumn: "1 / -1" }}>
-          <label style={labelStyle}>Name</label>
+          <label htmlFor="name" style={labelStyle}>Name</label>
           <input
-            name="name"
+            id="name" name="name"
             required
             defaultValue={project?.name ?? ""}
             style={inputStyle}
           />
         </div>
         <div>
-          <label style={labelStyle}>Kind</label>
+          <label htmlFor="kind" style={labelStyle}>Kind</label>
           <input
-            name="kind"
+            id="kind" name="kind"
             defaultValue={project?.kind ?? ""}
             placeholder="e.g. Web App, Mobile"
             style={inputStyle}
           />
         </div>
         <div>
-          <label style={labelStyle}>Year</label>
+          <label htmlFor="year" style={labelStyle}>Year</label>
           <input
-            name="year"
+            id="year" name="year"
             type="number"
             required
             defaultValue={project?.year ?? new Date().getFullYear()}
@@ -97,9 +104,9 @@ export function ProjectForm({ project }: { project?: Project }) {
           />
         </div>
         <div>
-          <label style={labelStyle}>Status</label>
+          <label htmlFor="status" style={labelStyle}>Status</label>
           <select
-            name="status"
+            id="status" name="status"
             defaultValue={project?.status ?? "planning"}
             style={selectStyle}
           >
@@ -110,9 +117,9 @@ export function ProjectForm({ project }: { project?: Project }) {
           </select>
         </div>
         <div>
-          <label style={labelStyle}>Visibility</label>
+          <label htmlFor="visibility" style={labelStyle}>Visibility</label>
           <select
-            name="visibility"
+            id="visibility" name="visibility"
             defaultValue={project?.visibility ?? "draft"}
             style={selectStyle}
           >
@@ -123,9 +130,9 @@ export function ProjectForm({ project }: { project?: Project }) {
       </div>
 
       <div>
-        <label style={labelStyle}>Stack (comma separated)</label>
+        <label htmlFor="stack" style={labelStyle}>Stack (comma separated)</label>
         <input
-          name="stack"
+          id="stack" name="stack"
           defaultValue={project?.stack?.join(", ") ?? ""}
           placeholder="Laravel, React, Postgres"
           style={inputStyle}
@@ -133,9 +140,9 @@ export function ProjectForm({ project }: { project?: Project }) {
       </div>
 
       <div>
-        <label style={labelStyle}>Tint color</label>
+        <label htmlFor="tint" style={labelStyle}>Tint color</label>
         <select
-          name="tint"
+          id="tint" name="tint"
           defaultValue={
             PROJECT_TINTS.includes(project?.tint ?? "")
               ? project!.tint!
@@ -152,9 +159,9 @@ export function ProjectForm({ project }: { project?: Project }) {
       </div>
 
       <div>
-        <label style={labelStyle}>Artwork composition</label>
+        <label htmlFor="artVariant" style={labelStyle}>Artwork composition</label>
         <select
-          name="artVariant"
+          id="artVariant" name="artVariant"
           defaultValue={project?.artVariant ?? ""}
           style={{ ...selectStyle, maxWidth: "220px" }}
         >
@@ -172,18 +179,18 @@ export function ProjectForm({ project }: { project?: Project }) {
         style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}
       >
         <div>
-          <label style={labelStyle}>Repo URL</label>
+          <label htmlFor="repoUrl" style={labelStyle}>Repo URL</label>
           <input
-            name="repoUrl"
+            id="repoUrl" name="repoUrl"
             type="url"
             defaultValue={project?.repoUrl ?? ""}
             style={inputStyle}
           />
         </div>
         <div>
-          <label style={labelStyle}>Live URL</label>
+          <label htmlFor="liveUrl" style={labelStyle}>Live URL</label>
           <input
-            name="liveUrl"
+            id="liveUrl" name="liveUrl"
             type="url"
             defaultValue={project?.liveUrl ?? ""}
             style={inputStyle}
@@ -192,9 +199,14 @@ export function ProjectForm({ project }: { project?: Project }) {
       </div>
 
       <div>
-        <label style={labelStyle}>Private notes</label>
+        <label id="content-label" style={labelStyle}>Public case study</label>
+        <TipTapEditor content={(project?.content as JSONContent | null) ?? null} name="content" />
+      </div>
+
+      <div>
+        <label htmlFor="privateNotes" style={labelStyle}>Private notes</label>
         <textarea
-          name="privateNotes"
+          id="privateNotes" name="privateNotes"
           rows={3}
           defaultValue={project?.privateNotes ?? ""}
           style={{ ...inputStyle, resize: "vertical" }}
@@ -230,7 +242,7 @@ export function ProjectForm({ project }: { project?: Project }) {
       >
         <button
           type="submit"
-          disabled={pending}
+          disabled={pending || deleting}
           style={{
             padding: "12px 28px",
             fontSize: "12px",
@@ -247,10 +259,11 @@ export function ProjectForm({ project }: { project?: Project }) {
         >
           {pending ? "Saving..." : isEdit ? "Save" : "Create project"}
         </button>
-        <FormStatus saved={saved} error={state?.error} />
+        <FormStatus saved={saved} error={deleteError ?? state?.error} />
         {isEdit && (
           <button
             className="admin-delete-btn"
+            disabled={pending || deleting}
             type="button"
             onClick={() => {
               if (
@@ -258,7 +271,11 @@ export function ProjectForm({ project }: { project?: Project }) {
                   "Delete this project and all its tasks? This cannot be undone.",
                 )
               ) {
-                deleteProject(project!.id);
+                startDelete(async () => {
+                  setDeleteError(undefined);
+                  const result = await deleteProject(project!.id);
+                  if (result?.error) setDeleteError(result.error);
+                });
               }
             }}
             style={{
@@ -271,7 +288,7 @@ export function ProjectForm({ project }: { project?: Project }) {
               cursor: "pointer",
             }}
           >
-            Delete
+            {deleting ? "Deleting..." : "Delete"}
           </button>
         )}
       </div>

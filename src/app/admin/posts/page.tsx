@@ -1,3 +1,5 @@
+import { paginate } from "@/lib/pagination";
+import { Pagination } from "@/components/Pagination";
 import { prisma } from "@/lib/db";
 import Link from "next/link";
 import { requirePageAuth } from "@/lib/auth";
@@ -8,12 +10,18 @@ const statusColors: Record<string, string> = {
   published: "#1F8A5B",
 };
 
-export default async function PostsPage() {
+export default async function PostsPage({ searchParams }: { searchParams: Promise<{ page?: string | string[] }> }) {
   await requirePageAuth();
 
+  const pageInput = (await searchParams).page;
+  const count = await prisma.post.count({ where: {} });
+  const { page, pageSize, totalPages, skip } = paginate(pageInput, count);
   const posts = await prisma.post.findMany({
-    orderBy: { createdAt: "desc" },
-    include: { _count: { select: { tags: true } } },
+    where: {},
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    skip,
+    take: pageSize,
+    select: { id: true, title: true, status: true, createdAt: true, _count: { select: { tags: true } } },
   });
 
   return (
@@ -124,6 +132,7 @@ export default async function PostsPage() {
           ))}
         </div>
       )}
+      <Pagination page={page} totalPages={totalPages} href="/admin/posts" />
     </div>
   );
 }

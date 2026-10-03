@@ -4,6 +4,7 @@ import { HomePage } from "@/components/HomePage";
 
 export const metadata: Metadata = {
   title: "A. J. Azizi | Solo Developer",
+  alternates: { canonical: "/" },
 };
 
 export const revalidate = 60;
@@ -15,6 +16,7 @@ export default async function Page() {
     prisma.project.findMany({
       where: { visibility: "published" },
       orderBy: [{ isFeatured: "desc" }, { year: "desc" }],
+      take: 12,
       select: {
         id: true,
         slug: true,

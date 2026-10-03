@@ -9,6 +9,8 @@ import {
   normalizeArtVariant,
   normalizeProjectTint,
 } from "@/lib/project-art-variant";
+import { parseContent } from "@/lib/content-metrics";
+import { hasImageWithoutAlt } from "@/lib/content-validation";
 import { slugify } from "@/lib/slug";
 import {
   parseCsv,
@@ -38,6 +40,8 @@ function projectSlug(name: string, excludeId?: string) {
 function revalidateProject(slug?: string) {
   revalidatePath("/");
   revalidatePath("/work");
+  revalidatePath("/sitemap.xml");
+  if (slug) revalidatePath(`/work/${slug}/opengraph-image`);
   if (slug) revalidatePath(`/work/${slug}`);
   revalidatePath("/admin/projects");
 }
@@ -68,6 +72,8 @@ export async function createProject(formData: FormData) {
   const liveUrl = formData.get("liveUrl") as string;
   const privateNotes = formData.get("privateNotes") as string;
   const isFeatured = formData.get("isFeatured") === "on";
+  const content = parseContent(formData.get("content"));
+  if (hasImageWithoutAlt(content)) return { error: "Every image needs alternative text" };
 
   // These are rendered as <a href> on the public work page; reject any
   // non-http(s) scheme (e.g. javascript:) the same way settings.ts does.
@@ -78,9 +84,8 @@ export async function createProject(formData: FormData) {
     return { error: "Invalid live URL" };
   }
 
-  const slug = await projectSlug(name);
-
   try {
+    const slug = await projectSlug(name);
     const project = await prisma.project.create({
       data: {
         name,
@@ -96,6 +101,7 @@ export async function createProject(formData: FormData) {
         liveUrl: liveUrl || null,
         privateNotes: privateNotes || null,
         isFeatured,
+        content: content ?? undefined,
       },
     });
 
@@ -103,6 +109,7 @@ export async function createProject(formData: FormData) {
     redirect(`/admin/projects/${project.id}`);
   } catch (e: unknown) {
     if (isRedirectError(e)) throw e;
+    console.error("Project mutation failed", e);
     return { error: "Failed to create project. Please try again." };
   }
 }
@@ -133,6 +140,8 @@ export async function updateProject(id: string, formData: FormData) {
   const liveUrl = formData.get("liveUrl") as string;
   const privateNotes = formData.get("privateNotes") as string;
   const isFeatured = formData.get("isFeatured") === "on";
+  const content = parseContent(formData.get("content"));
+  if (hasImageWithoutAlt(content)) return { error: "Every image needs alternative text" };
 
   // These are rendered as <a href> on the public work page; reject any
   // non-http(s) scheme (e.g. javascript:) the same way settings.ts does.
@@ -143,13 +152,12 @@ export async function updateProject(id: string, formData: FormData) {
     return { error: "Invalid live URL" };
   }
 
-  const existing = await prisma.project.findUnique({
-    where: { id },
-    select: { slug: true },
-  });
-  const slug = await projectSlug(name, id);
-
   try {
+    const existing = await prisma.project.findUnique({
+      where: { id }, select: { slug: true },
+    });
+    if (!existing) return { error: "Project not found" };
+    const slug = existing.slug;
     await prisma.project.update({
       where: { id },
       data: {
@@ -166,16 +174,15 @@ export async function updateProject(id: string, formData: FormData) {
         liveUrl: liveUrl || null,
         privateNotes: privateNotes || null,
         isFeatured,
+        content: content ?? undefined,
       },
     });
 
     revalidateProject(slug);
     revalidatePath(`/admin/projects/${id}`);
-    if (existing && existing.slug !== slug) {
-      revalidatePath(`/work/${existing.slug}`);
-    }
   } catch (e: unknown) {
     if (isRedirectError(e)) throw e;
+    console.error("Project mutation failed", e);
     return { error: "Failed to update project. Please try again." };
   }
 }
@@ -188,6 +195,7 @@ export async function deleteProject(id: string) {
     redirect("/admin/projects");
   } catch (e: unknown) {
     if (isRedirectError(e)) throw e;
+    console.error("Project mutation failed", e);
     return { error: "Failed to delete project." };
   }
 }

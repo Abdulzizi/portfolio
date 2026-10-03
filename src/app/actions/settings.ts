@@ -19,17 +19,20 @@ export async function updateSettings(formData: FormData) {
     return { error: "Invalid LinkedIn URL" };
   }
 
-  await prisma.siteSettings.upsert({
-    where: { id: "singleton" },
-    update: {
-      socialLinks: { email, github, linkedin },
-    },
-    create: {
-      id: "singleton",
-      socialLinks: { email, github, linkedin },
-    },
-  });
+  try {
+    await prisma.siteSettings.upsert({
+      where: { id: "singleton" },
+      update: { socialLinks: { email, github, linkedin } },
+      create: {
+        id: "singleton",
+        socialLinks: { email, github, linkedin },
+      },
+    });
 
-  revalidatePath("/");
-  revalidatePath("/admin/settings");
+    revalidatePath("/", "layout");
+    revalidatePath("/admin/settings");
+  } catch (error) {
+    console.error("Settings mutation failed", error);
+    return { error: "Failed to update settings. Please try again." };
+  }
 }

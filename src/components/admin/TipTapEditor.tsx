@@ -51,6 +51,8 @@ function ToolbarButton({
       onClick={onClick}
       disabled={disabled}
       title={title}
+      aria-label={title}
+      aria-pressed={active}
       style={{
         ...(active ? toolbarButtonActiveStyle : toolbarButtonStyle),
         opacity: disabled ? 0.4 : 1,
@@ -77,6 +79,7 @@ export function TipTapEditor({
     extensions: [
       StarterKit.configure({
         heading: { levels: [2, 3] },
+        link: false,
       }),
       Link.configure({
         openOnClick: false,
@@ -84,11 +87,12 @@ export function TipTapEditor({
       }),
       Image,
       Placeholder.configure({
-        placeholder: "Write the post content...",
+        placeholder: "Write content...",
       }),
     ],
     content: content ?? "",
     immediatelyRender: false,
+    editorProps: { attributes: { role: "textbox", "aria-multiline": "true", "aria-labelledby": "content-label" } },
     onUpdate: ({ editor }) => {
       const next = editor.getJSON();
       setJson(next);

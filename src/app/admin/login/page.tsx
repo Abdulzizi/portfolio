@@ -58,6 +58,7 @@ export default function LoginPage() {
         {state?.error && (
           <div
             className="admin-login-error"
+            role="alert"
             style={{
               fontFamily: "var(--font-geist-mono), monospace",
               fontSize: "12px",
@@ -89,6 +90,7 @@ export default function LoginPage() {
           <input
             id="email"
             name="email"
+            autoComplete="username"
             type="email"
             required
             style={{
@@ -122,6 +124,7 @@ export default function LoginPage() {
           <input
             id="password"
             name="password"
+            autoComplete="current-password"
             type="password"
             required
             style={{

@@ -43,6 +43,7 @@ export async function createTask(projectId: string, formData: FormData) {
     revalidatePath(`/admin/projects/${projectId}`);
   } catch (e: unknown) {
     if (isRedirectError(e)) throw e;
+    console.error("Task mutation failed", e);
     return { error: "Failed to create task." };
   }
 }
@@ -50,10 +51,11 @@ export async function createTask(projectId: string, formData: FormData) {
 export async function deleteTask(id: string, projectId: string) {
   await requireAuth();
   try {
-    await prisma.task.delete({ where: { id } });
+    await prisma.task.delete({ where: { id, projectId } });
     revalidatePath(`/admin/projects/${projectId}`);
   } catch (e: unknown) {
     if (isRedirectError(e)) throw e;
+    console.error("Task mutation failed", e);
     return { error: "Failed to delete task." };
   }
 }
@@ -61,7 +63,7 @@ export async function deleteTask(id: string, projectId: string) {
 export async function toggleTaskStatus(id: string, projectId: string) {
   await requireAuth();
   try {
-    const task = await prisma.task.findUnique({ where: { id } });
+    const task = await prisma.task.findUnique({ where: { id, projectId } });
     if (!task) return { error: "Task not found" };
 
     const next: TaskStatus =
@@ -70,10 +72,11 @@ export async function toggleTaskStatus(id: string, projectId: string) {
         : task.status === "todo"
           ? "doing"
           : "done";
-    await prisma.task.update({ where: { id }, data: { status: next } });
+    await prisma.task.update({ where: { id, projectId }, data: { status: next } });
     revalidatePath(`/admin/projects/${projectId}`);
   } catch (e: unknown) {
     if (isRedirectError(e)) throw e;
+    console.error("Task mutation failed", e);
     return { error: "Failed to toggle task status." };
   }
 }

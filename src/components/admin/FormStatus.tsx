@@ -8,11 +8,9 @@ export function FormStatus({
   saved?: boolean;
   error?: string;
 }) {
-  if (error) {
-    return <span className="admin-form-msg admin-form-msg--error">{error}</span>;
-  }
-  if (saved) {
-    return <span className="admin-form-msg admin-form-msg--saved">Saved</span>;
-  }
-  return null;
+  return (
+    <span role="status" aria-live="polite" aria-atomic="true" className={error ? "admin-form-msg admin-form-msg--error" : "admin-form-msg admin-form-msg--saved"}>
+      {error ?? (saved ? "Saved" : "")}
+    </span>
+  );
 }

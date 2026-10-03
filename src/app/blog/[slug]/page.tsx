@@ -27,9 +27,11 @@ export async function generateMetadata({
   }
 
   return {
+    alternates: { canonical: `/blog/${slug}` },
     title: post.title,
     description: post.excerpt ?? undefined,
     openGraph: {
+      url: `/blog/${slug}`,
       title: post.title,
       description: post.excerpt ?? undefined,
       siteName: "A. J. Azizi",
@@ -110,7 +112,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           ) : (
             <div className="bp-placeholder">
               <span className="bp-placeholder-label mono">Article</span>
-              <p className="bp-placeholder-note">Full article coming soon.</p>
+              <p className="bp-placeholder-note">This article has no body content yet.</p>
             </div>
           )}
         </section>

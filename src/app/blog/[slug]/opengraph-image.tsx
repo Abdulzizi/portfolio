@@ -68,3 +68,5 @@ export default async function Image({
     OG_SIZE,
   );
 }
+
+export const revalidate = 60;

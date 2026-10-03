@@ -59,27 +59,27 @@ export function SettingsForm(props: Props) {
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
           <div>
-            <label style={labelStyle}>Email</label>
+            <label htmlFor="socialEmail" style={labelStyle}>Email</label>
             <input
-              name="socialEmail"
+              id="socialEmail" name="socialEmail"
               type="email"
               defaultValue={props.socialEmail}
               style={inputStyle}
             />
           </div>
           <div>
-            <label style={labelStyle}>GitHub URL</label>
+            <label htmlFor="socialGithub" style={labelStyle}>GitHub URL</label>
             <input
-              name="socialGithub"
+              id="socialGithub" name="socialGithub"
               type="url"
               defaultValue={props.socialGithub}
               style={inputStyle}
             />
           </div>
           <div>
-            <label style={labelStyle}>LinkedIn URL</label>
+            <label htmlFor="socialLinkedin" style={labelStyle}>LinkedIn URL</label>
             <input
-              name="socialLinkedin"
+              id="socialLinkedin" name="socialLinkedin"
               type="url"
               defaultValue={props.socialLinkedin}
               style={inputStyle}
