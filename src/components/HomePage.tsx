@@ -20,6 +20,7 @@ type Project = {
   artVariant: number | null;
   stack: string[];
   status: string;
+  isFeatured: boolean;
 };
 type Post = {
   id: string;
@@ -34,11 +35,15 @@ export function HomePage({
   settings,
   capabilities,
   projects,
+  featuredProjects,
+  publishedProjectCount,
   posts,
 }: {
   settings: SiteSettings;
   capabilities: Capability[];
   projects: Project[];
+  featuredProjects: Project[];
+  publishedProjectCount: number;
   posts: Post[];
 }) {
   // Merge per key: a saved socialLinks object may be partial or contain
@@ -79,10 +84,38 @@ export function HomePage({
         >
           <WorkSection
             projects={projects}
+            publishedProjectCount={publishedProjectCount}
             capabilities={capabilities}
             posts={posts}
           />
         </BoardView>
+        {featuredProjects.length > 0 && (
+          <section className="home-featured" aria-labelledby="home-featured-title">
+            <header className="home-featured-heading">
+              <div>
+                <p>Selected work / {String(featuredProjects.length).padStart(2, "0")}</p>
+                <h2 id="home-featured-title">A few worth<br /><i>a closer look.</i></h2>
+              </div>
+              <Link href="/work">Browse all {publishedProjectCount} projects ↗</Link>
+            </header>
+            <div className="home-featured-grid">
+              {featuredProjects.map((project, index) => (
+                <Link
+                  href={`/work/${project.slug}`}
+                  className="home-featured-card"
+                  key={project.id}
+                  style={{ "--feature-accent": project.tint ?? ["#ff5938", "#b8c0ff", "#d8ff35"][index % 3] } as React.CSSProperties}
+                >
+                  <span className="home-featured-number" aria-hidden="true">0{index + 1}</span>
+                  <span className="home-featured-meta">{project.kind ?? "Digital system"} · {project.year}</span>
+                  <h3>{project.name}</h3>
+                  <span className="home-featured-stack">{project.stack.slice(0, 4).join(" / ") || "Open case file"}</span>
+                  <span className="home-featured-open">View case file ↗</span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
       </main>
 
       <aside className="board-contact-tab" id="contact">

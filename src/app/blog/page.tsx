@@ -6,12 +6,35 @@ import Link from "next/link";
 import { TopBar } from "@/components/TopBar";
 import { PublicFooter } from "@/components/PublicFooter";
 import { formatDate } from "@/lib/format-date";
+import { BlogFilters } from "@/components/public/BlogFilters";
+import { buildBrowseHref, normalizeBrowseText, singleParam, type SearchParams } from "@/lib/public-browse";
 
-export async function generateMetadata({ searchParams }: { searchParams: Promise<{ page?: string | string[] }> }): Promise<Metadata> {
-  const pageInput = (await searchParams).page;
-  const count = await prisma.post.count({ where: { status: "published" } });
-  const { page } = paginate(pageInput, count);
-  const url = page > 1 ? `/blog?page=${page}` : "/blog";
+async function resolveBlogFilters(params: SearchParams) {
+  const query = normalizeBrowseText(singleParam(params.q));
+  const tagInput = normalizeBrowseText(singleParam(params.tag), 80);
+  const matchingTag = tagInput ? await prisma.tag.findFirst({
+    where: { slug: tagInput, posts: { some: { post: { status: "published" } } } },
+    select: { slug: true },
+  }) : null;
+  const selectedTag = matchingTag?.slug ?? "";
+  const where = {
+    status: "published" as const,
+    ...(query ? { OR: [
+      { title: { contains: query, mode: "insensitive" as const } },
+      { excerpt: { contains: query, mode: "insensitive" as const } },
+    ] } : {}),
+    ...(selectedTag ? { tags: { some: { tag: { slug: selectedTag } } } } : {}),
+  };
+
+  return { query, selectedTag, where };
+}
+
+export async function generateMetadata({ searchParams }: { searchParams: Promise<SearchParams> }): Promise<Metadata> {
+  const params = await searchParams;
+  const { query, selectedTag, where } = await resolveBlogFilters(params);
+  const count = await prisma.post.count({ where });
+  const { page } = paginate(params.page, count);
+  const url = buildBrowseHref("/blog", { q: query, tag: selectedTag, page: page > 1 ? page : undefined });
   return {
   title: "Blog",
   description: "Things I learned while making software behave.",
@@ -23,12 +46,18 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 
 export const revalidate = 60;
 
-export default async function BlogPage({ searchParams }: { searchParams: Promise<{ page?: string | string[] }> }) {
-  const pageInput = (await searchParams).page;
-  const count = await prisma.post.count({ where: { status: "published" } });
-  const { page, pageSize, totalPages, skip } = paginate(pageInput, count);
+export default async function BlogPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const params = await searchParams;
+  const { query, selectedTag, where } = await resolveBlogFilters(params);
+  const tags = await prisma.tag.findMany({
+    where: { posts: { some: { post: { status: "published" } } } },
+    select: { slug: true, name: true },
+    orderBy: { name: "asc" },
+  });
+  const count = await prisma.post.count({ where });
+  const { page, pageSize, totalPages, skip } = paginate(params.page, count);
   const posts = await prisma.post.findMany({
-    where: { status: "published" },
+    where,
     orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
     skip,
     take: pageSize,
@@ -50,10 +79,12 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
           </p>
         </header>
 
+        <BlogFilters query={query} tags={tags} selectedTag={selectedTag} />
+
         <section className="public-note-list blog-list" aria-label="Notes">
           {posts.length === 0 ? (
             <div className="public-note-empty">
-              <span className="blog-empty-ttl">No posts yet, still writing.</span>
+              <span className="blog-empty-ttl">{query || selectedTag ? "No posts match these filters." : "No posts yet, still writing."}</span>
             </div>
           ) : (
             <div className="public-note-items">
@@ -87,7 +118,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
             </div>
           )}
         </section>
-        <Pagination page={page} totalPages={totalPages} href="/blog" />
+        <Pagination page={page} totalPages={totalPages} href="/blog" query={{ q: query, tag: selectedTag }} />
       </main>
 
       <PublicFooter />

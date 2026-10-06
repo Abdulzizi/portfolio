@@ -24,10 +24,12 @@ type Post = {
 
 export function WorkSection({
   projects,
+  publishedProjectCount,
   capabilities,
   posts,
 }: {
   projects: Project[];
+  publishedProjectCount: number;
   capabilities: Capability[];
   posts: Post[];
 }) {
@@ -81,9 +83,9 @@ export function WorkSection({
           </Link>
         ))}
 
-        {projects.length > 5 && (
+        {publishedProjectCount > 5 && (
           <Link href="/work" className="feed-card feed-more">
-            <span>Archive / {String(projects.length).padStart(3, "0")}</span>
+            <span>Archive / {String(publishedProjectCount).padStart(3, "0")}</span>
             <strong>See every project.</strong>
             <b>Open index ↗</b>
           </Link>
@@ -119,8 +121,8 @@ export function WorkSection({
 
         <article className="feed-card feed-easter">
           <span>Site policy</span>
-          <b>No dark mode.</b>
-          <p>The button has excuses.</p>
+          <b>Read it your way.</b>
+          <p>Light and dark themes, whichever suits the hour.</p>
         </article>
 
         {!projects.length && (

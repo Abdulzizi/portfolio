@@ -2,58 +2,43 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
-const DARK_EXCUSES = [
-  "Nope. These colors took long enough.",
-  "Dark mode is in the backlog. Deep in the backlog.",
-  "I tried it. Everything looked like a crypto dashboard.",
-  "One theme means fewer bugs. You’re welcome.",
-  "The palette has unionized. It refuses night shifts.",
-  "Dark mode requested. Request respectfully ignored.",
-  "I can build it. I simply choose peace.",
-  "The sun is free. Let’s use it.",
-  "This website is already dark on the inside.",
-  "Fine. Turn your brightness down and pretend.",
-];
+const THEME_EVENT = "portfolio-theme-change";
+
+function subscribeTheme(onChange: () => void) {
+  const media = window.matchMedia("(prefers-color-scheme: dark)");
+  window.addEventListener("storage", onChange);
+  window.addEventListener(THEME_EVENT, onChange);
+  media.addEventListener("change", onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(THEME_EVENT, onChange);
+    media.removeEventListener("change", onChange);
+  };
+}
+
+function readTheme() {
+  const saved = window.localStorage.getItem("portfolio-theme");
+  return saved ? saved === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+}
+
+function readThemeOnServer() {
+  return false;
+}
 
 export function TopBar({ home = false }: { home?: boolean }) {
   const pathname = usePathname();
-  const [message, setMessage] = useState<number | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>(null);
-  const joke = useRef<HTMLDivElement>(null);
-
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
+  const dark = useSyncExternalStore(subscribeTheme, readTheme, readThemeOnServer);
 
   useEffect(() => {
-    if (message === null) return;
-    const dismiss = (event: PointerEvent) => {
-      if (!joke.current?.contains(event.target as Node)) setMessage(null);
-    };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMessage(null);
-    };
-    document.addEventListener("pointerdown", dismiss);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", dismiss);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [message]);
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  }, [dark]);
 
-  function rejectDarkMode() {
-    setMessage((current) => {
-      let next = Math.floor(Math.random() * DARK_EXCUSES.length);
-      if (next === current) next = (next + 1) % DARK_EXCUSES.length;
-      return next;
-    });
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setMessage(null), 3600);
+  function toggleTheme() {
+    const enabled = !dark;
+    window.localStorage.setItem("portfolio-theme", enabled ? "dark" : "light");
+    window.dispatchEvent(new Event(THEME_EVENT));
   }
 
   return (
@@ -83,25 +68,10 @@ export function TopBar({ home = false }: { home?: boolean }) {
         <Link href={home ? "#contact" : "/#contact"}>Contact</Link>
       </nav>
       <div className="field-nav-tools">
-        <div className="dark-joke-wrap" ref={joke}>
-          <button
-            onClick={rejectDarkMode}
-            aria-expanded={message !== null}
-            aria-controls="dark-joke"
-          >
-            Dark
-          </button>
-          {message !== null && (
-            <div
-              className="dark-joke"
-              id="dark-joke"
-              role="status"
-              aria-live="polite"
-            >
-              {DARK_EXCUSES[message]}
-            </div>
-          )}
-        </div>
+        <button type="button" onClick={toggleTheme} aria-pressed={dark}>
+          {dark ? "Light" : "Dark"}
+          <span className="sr-only"> mode</span>
+        </button>
       </div>
     </header>
   );

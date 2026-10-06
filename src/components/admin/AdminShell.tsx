@@ -9,6 +9,7 @@ const NAV = [
   { href: "/admin/settings", label: "Settings" },
   { href: "/admin/projects", label: "Projects" },
   { href: "/admin/posts", label: "Posts" },
+  { href: "/admin/media", label: "Media" },
 ];
 
 export function AdminShell({ children }: { children: React.ReactNode }) {

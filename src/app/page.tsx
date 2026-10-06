@@ -10,9 +10,10 @@ export const metadata: Metadata = {
 export const revalidate = 60;
 
 export default async function Page() {
-  const [rawSettings, capabilities, projects, posts] = await Promise.all([
+  const [rawSettings, capabilities, projectCount, allProjects, posts] = await Promise.all([
     prisma.siteSettings.findUnique({ where: { id: "singleton" } }),
     prisma.capability.findMany({ orderBy: { order: "asc" } }),
+    prisma.project.count({ where: { visibility: "published" } }),
     prisma.project.findMany({
       where: { visibility: "published" },
       orderBy: [{ isFeatured: "desc" }, { year: "desc" }],
@@ -27,6 +28,7 @@ export default async function Page() {
         artVariant: true,
         stack: true,
         status: true,
+        isFeatured: true,
       },
     }),
     prisma.post.findMany({
@@ -49,12 +51,16 @@ export default async function Page() {
         socialLinks: rawSettings.socialLinks as Record<string, string> | null,
       }
     : null;
+  const featuredProjects = allProjects.filter((project) => project.isFeatured).slice(0, 3);
+  const featuredIds = new Set(featuredProjects.map((project) => project.id));
 
   return (
     <HomePage
       settings={settings}
       capabilities={capabilities}
-      projects={projects}
+      projects={allProjects.filter((project) => !featuredIds.has(project.id))}
+      featuredProjects={featuredProjects}
+      publishedProjectCount={projectCount}
       posts={posts}
     />
   );

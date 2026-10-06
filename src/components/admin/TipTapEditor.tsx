@@ -6,6 +6,7 @@ import Link from "@tiptap/extension-link";
 import Image from "@tiptap/extension-image";
 import Placeholder from "@tiptap/extension-placeholder";
 import { useCallback, useState } from "react";
+import { MediaLibrary } from "@/components/admin/MediaLibrary";
 
 const monoFont = "var(--font-geist-mono), monospace";
 
@@ -74,6 +75,7 @@ export function TipTapEditor({
   name?: string;
 }) {
   const [json, setJson] = useState<JSONContent | null>(content ?? null);
+  const [mediaOpen, setMediaOpen] = useState(false);
 
   const editor = useEditor({
     extensions: [
@@ -122,26 +124,9 @@ export function TipTapEditor({
     editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
   }, [editor]);
 
-  const addImage = useCallback(() => {
-    if (!editor) return;
-    const src = window.prompt("Image URL", "https://");
-    if (!src) return;
-    try {
-      const parsed = new URL(src);
-      if (!["http:", "https:"].includes(parsed.protocol)) throw new Error();
-    } catch {
-      window.alert("Please enter a valid http or https image URL.");
-      return;
-    }
-    const alt = window.prompt(
-      "Describe the image for people who cannot see it",
-    );
-    if (!alt?.trim()) {
-      window.alert("Alternative text is required.");
-      return;
-    }
-    editor.chain().focus().setImage({ src, alt: alt.trim() }).run();
-  }, [editor]);
+  const insertMedia = (item: { url: string; altText: string }) => {
+    editor?.chain().focus().setImage({ src: item.url, alt: item.altText }).run();
+  };
 
   if (!editor) {
     return (
@@ -221,8 +206,8 @@ export function TipTapEditor({
         />
         <ToolbarButton
           label="Image"
-          title="Add image with alternative text"
-          onClick={addImage}
+          title="Choose or add an image in the media library"
+          onClick={() => setMediaOpen((open) => !open)}
         />
         <ToolbarButton
           label="Code"
@@ -236,6 +221,12 @@ export function TipTapEditor({
           onClick={() => editor.chain().focus().setHorizontalRule().run()}
         />
       </div>
+
+      {mediaOpen && (
+        <div style={{ border: "1px solid var(--line)", padding: 12 }}>
+          <MediaLibrary onInsert={insertMedia} />
+        </div>
+      )}
 
       <div className="tiptap-editor-content">
         <EditorContent editor={editor} />

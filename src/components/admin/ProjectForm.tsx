@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useTransition } from "react";
+import { useActionState, useTransition, useEffect, useRef } from "react";
 import {
   createProject,
   updateProject,
@@ -12,6 +12,7 @@ import { FormStatus } from "./FormStatus";
 import { TipTapEditor } from "./TipTapEditor";
 import type { JSONContent } from "@tiptap/react";
 import { PROJECT_TINTS } from "@/lib/project-art-variant";
+import { DraftPreview, EditorialTools } from "./EditorialTools";
 
 type Project = {
   id: string;
@@ -35,6 +36,27 @@ export function ProjectForm({ project }: { project?: Project }) {
   const [saved, setSaved] = useState(false);
   const [deleteError, setDeleteError] = useState<string>();
   const [deleting, startDelete] = useTransition();
+  const [autosaving, startAutosave] = useTransition();
+  const [dirty, setDirty] = useState(false);
+  const [changeRevision, setChangeRevision] = useState(0);
+  const [autosaveRetry, setAutosaveRetry] = useState(0);
+  const [autosaveError, setAutosaveError] = useState("");
+  const [name, setName] = useState(project?.name ?? "");
+  const [visibility, setVisibility] = useState(project?.visibility ?? "draft");
+  const [content, setContent] = useState((project?.content as JSONContent | null) ?? null);
+  const [kind, setKind] = useState(project?.kind ?? "");
+  const [year, setYear] = useState(String(project?.year ?? new Date().getFullYear()));
+  const formRef = useRef<HTMLFormElement>(null);
+  const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latestRevision = useRef(0);
+  const autosaveInFlight = useRef<Promise<{ error?: string } | undefined> | null>(null);
+  const manualSaveInFlight = useRef(false);
+
+  function markChanged() {
+    latestRevision.current += 1;
+    setChangeRevision(latestRevision.current);
+    setDirty(true);
+  }
 
   async function handleSubmit(
     _prev: { error?: string },
@@ -43,11 +65,27 @@ export function ProjectForm({ project }: { project?: Project }) {
     setDeleteError(undefined);
     setSaved(false);
     if (isEdit) {
-      const result = await updateProject(project!.id, formData);
-      if (result?.error) return result;
-      setSaved(true);
-      setTimeout(() => setSaved(false), 2000);
-      return {};
+      if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
+      manualSaveInFlight.current = true;
+      const submittedRevision = latestRevision.current;
+      try {
+        if (autosaveInFlight.current) {
+          try { await autosaveInFlight.current; } catch { /* continue with explicit save */ }
+        }
+        const result = await updateProject(project!.id, formData);
+        if (result?.error) return result;
+        setAutosaveError("");
+        if (latestRevision.current === submittedRevision) {
+          setDirty(false);
+          setSaved(true);
+          setTimeout(() => setSaved(false), 2000);
+        } else if (visibility === "draft") {
+          setAutosaveRetry((retry) => retry + 1);
+        }
+        return {};
+      } finally {
+        manualSaveInFlight.current = false;
+      }
     } else {
       const result = await createProject(formData);
       if (result?.error) return result;
@@ -60,10 +98,50 @@ export function ProjectForm({ project }: { project?: Project }) {
     {} as { error?: string },
   );
 
+  const summary = textFromJson(content).slice(0, 180);
+  useEffect(() => {
+    if (!isEdit || visibility !== "draft" || !dirty) return;
+    if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
+    autosaveTimer.current = setTimeout(() => {
+      if (manualSaveInFlight.current || autosaveInFlight.current) return;
+      const form = formRef.current;
+      if (!form) return;
+      const formData = new FormData(form);
+      const revisionAtSave = changeRevision;
+      const request = updateProject(project!.id, formData);
+      autosaveInFlight.current = request;
+      startAutosave(async () => {
+        try {
+          const result = await request;
+          if (result?.error) setAutosaveError(result.error);
+          else {
+            setAutosaveError("");
+            if (revisionAtSave === latestRevision.current) setDirty(false);
+            else if (visibility === "draft") setAutosaveRetry((retry) => retry + 1);
+          }
+        } catch {
+          setAutosaveError("Autosave failed. Try saving manually.");
+        } finally {
+          if (autosaveInFlight.current === request) autosaveInFlight.current = null;
+        }
+      });
+    }, 1200);
+    return () => { if (autosaveTimer.current) clearTimeout(autosaveTimer.current); };
+  }, [dirty, changeRevision, name, visibility, content, kind, year, isEdit, project, autosaveRetry]);
+
   return (
     <form
+      ref={formRef}
       className="admin-form"
       action={action}
+      onChange={(event) => {
+        const target = event.target as unknown as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+        if (target.name === "name") setName(target.value);
+        if (target.name === "visibility") setVisibility(target.value);
+        if (target.name === "kind") setKind(target.value);
+        if (target.name === "year") setYear(target.value);
+        markChanged();
+      }}
       style={{
         display: "flex",
         flexDirection: "column",
@@ -80,7 +158,7 @@ export function ProjectForm({ project }: { project?: Project }) {
           <input
             id="name" name="name"
             required
-            defaultValue={project?.name ?? ""}
+            value={name} onChange={(e) => setName(e.target.value)}
             style={inputStyle}
           />
         </div>
@@ -88,7 +166,7 @@ export function ProjectForm({ project }: { project?: Project }) {
           <label htmlFor="kind" style={labelStyle}>Kind</label>
           <input
             id="kind" name="kind"
-            defaultValue={project?.kind ?? ""}
+            value={kind} onChange={(e) => setKind(e.target.value)}
             placeholder="e.g. Web App, Mobile"
             style={inputStyle}
           />
@@ -99,7 +177,7 @@ export function ProjectForm({ project }: { project?: Project }) {
             id="year" name="year"
             type="number"
             required
-            defaultValue={project?.year ?? new Date().getFullYear()}
+            value={year} onChange={(e) => setYear(e.target.value)}
             style={inputStyle}
           />
         </div>
@@ -120,7 +198,7 @@ export function ProjectForm({ project }: { project?: Project }) {
           <label htmlFor="visibility" style={labelStyle}>Visibility</label>
           <select
             id="visibility" name="visibility"
-            defaultValue={project?.visibility ?? "draft"}
+            value={visibility} onChange={(e) => setVisibility(e.target.value)}
             style={selectStyle}
           >
             <option value="draft">Draft</option>
@@ -200,8 +278,11 @@ export function ProjectForm({ project }: { project?: Project }) {
 
       <div>
         <label id="content-label" style={labelStyle}>Public case study</label>
-        <TipTapEditor content={(project?.content as JSONContent | null) ?? null} name="content" />
+        <TipTapEditor content={content} onChange={(json) => { setContent(json); markChanged(); }} name="content" />
       </div>
+
+      <DraftPreview title={name} description={summary} content={content} project />
+      <EditorialTools title={name} description={summary} content={content} project published={visibility === "published"} hasMetadata={Boolean(kind.trim() && year.trim())} />
 
       <div>
         <label htmlFor="privateNotes" style={labelStyle}>Private notes</label>
@@ -260,6 +341,7 @@ export function ProjectForm({ project }: { project?: Project }) {
           {pending ? "Saving..." : isEdit ? "Save" : "Create project"}
         </button>
         <FormStatus saved={saved} error={deleteError ?? state?.error} />
+        {isEdit && visibility === "draft" && <span role="status" style={{ fontSize: 12, color: autosaveError ? "#a33" : "var(--muted)" }}>{autosaveError || (autosaving ? "Autosaving…" : dirty ? "Unsaved changes" : saved ? "All changes saved" : "Autosave is on")}</span>}
         {isEdit && (
           <button
             className="admin-delete-btn"
@@ -294,4 +376,10 @@ export function ProjectForm({ project }: { project?: Project }) {
       </div>
     </form>
   );
+}
+
+function textFromJson(value: unknown): string {
+  if (!value || typeof value !== "object") return "";
+  const node = value as { text?: unknown; content?: unknown };
+  return [typeof node.text === "string" ? node.text : "", ...(Array.isArray(node.content) ? node.content.map(textFromJson) : [])].filter(Boolean).join(" ");
 }

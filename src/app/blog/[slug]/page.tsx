@@ -7,6 +7,22 @@ import { jsonLdScript } from "@/lib/json-ld";
 import { formatDate } from "@/lib/format-date";
 import { TopBar } from "@/components/TopBar";
 import { PublicFooter } from "@/components/PublicFooter";
+import { ArticleReadingTools, type ArticleHeading } from "@/components/ArticleReadingTools";
+
+function addHeadingAnchors(html: string): { html: string; headings: ArticleHeading[] } {
+  const headings: ArticleHeading[] = [];
+  const used = new Map<string, number>();
+  const withIds = html.replace(/<(h[23])>([\s\S]*?)<\/\1>/g, (_match, tag: string, inner: string) => {
+    const label = inner.replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").trim();
+    const base = label.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "section";
+    const count = (used.get(base) ?? 0) + 1;
+    used.set(base, count);
+    const id = count === 1 ? base : `${base}-${count}`;
+    headings.push({ id, label, level: tag === "h2" ? 2 : 3 });
+    return `<${tag} id="${id}">${inner}</${tag}>`;
+  });
+  return { html: withIds, headings };
+}
 
 export const revalidate = 60;
 
@@ -58,6 +74,34 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
   if (!post) notFound();
 
   const renderedContent = renderContent(post.content);
+  const { html: articleHtml, headings } = renderedContent
+    ? addHeadingAnchors(renderedContent)
+    : { html: "", headings: [] as ArticleHeading[] };
+  const tagIds = post.tags.map(({ tag }) => tag.id);
+  const relatedCandidates = tagIds.length > 0
+    ? await prisma.post.findMany({
+        where: {
+          status: "published",
+          id: { not: post.id },
+          tags: { some: { tagId: { in: tagIds } } },
+        },
+        orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
+        select: {
+          id: true,
+          slug: true,
+          title: true,
+          excerpt: true,
+          readingTime: true,
+          publishedAt: true,
+          tags: { where: { tagId: { in: tagIds } }, select: { tagId: true } },
+        },
+      })
+    : [];
+  const relatedPosts = relatedCandidates
+    .sort((a, b) => b.tags.length - a.tags.length
+      || (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0)
+      || b.id.localeCompare(a.id))
+    .slice(0, 3);
 
   return (
     <div className="public-page detail-page bp-page">
@@ -106,9 +150,10 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           )}
         </header>
 
-        <section className="detail-body">
+        <section className={`detail-body${headings.length > 1 ? " article-body-with-toc" : ""}`}>
+          <ArticleReadingTools headings={headings} />
           {renderedContent ? (
-            <div className="bp-prose" dangerouslySetInnerHTML={{ __html: renderedContent }} />
+            <article id="article-content" className="bp-prose" dangerouslySetInnerHTML={{ __html: articleHtml }} />
           ) : (
             <div className="bp-placeholder">
               <span className="bp-placeholder-label mono">Article</span>
@@ -116,6 +161,24 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
             </div>
           )}
         </section>
+        {relatedPosts.length > 0 && (
+          <aside className="article-related" aria-labelledby="article-related-title">
+            <div className="article-related-head">
+              <span className="mono">Keep reading</span>
+              <h2 id="article-related-title">Related notes</h2>
+            </div>
+            <div className="article-related-list">
+              {relatedPosts.map((related) => (
+                <Link key={related.id} href={`/blog/${related.slug}`} className="article-related-card">
+                  <span>{related.publishedAt ? formatDate(related.publishedAt) : "Note"}</span>
+                  <h3>{related.title}</h3>
+                  {related.excerpt && <p>{related.excerpt}</p>}
+                  {related.readingTime && <small>{related.readingTime} min read</small>}
+                </Link>
+              ))}
+            </div>
+          </aside>
+        )}
       </main>
 
       <PublicFooter />

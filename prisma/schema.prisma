@@ -141,3 +141,14 @@ model LoginRateLimit {
   @@index([expiresAt])
   @@map("login_rate_limits")
 }
+
+model MediaAsset {
+  id        String   @id @default(cuid())
+  title     String
+  altText   String   @map("alt_text")
+  url       String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("media_assets")
+}
