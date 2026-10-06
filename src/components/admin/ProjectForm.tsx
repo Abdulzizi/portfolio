@@ -1,12 +1,11 @@
 "use client";
 
-import { useActionState, useTransition, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import {
   createProject,
   updateProject,
   deleteProject,
 } from "@/app/actions/projects";
-import { useState } from "react";
 import { labelStyle, inputStyle, selectStyle } from "./admin-styles";
 import { FormStatus } from "./FormStatus";
 import { TipTapEditor } from "./TipTapEditor";
@@ -70,7 +69,7 @@ export function ProjectForm({ project }: { project?: Project }) {
       const submittedRevision = latestRevision.current;
       try {
         if (autosaveInFlight.current) {
-          try { await autosaveInFlight.current; } catch { /* continue with explicit save */ }
+          try { await autosaveInFlight.current; } catch {}
         }
         const result = await updateProject(project!.id, formData);
         if (result?.error) return result;
@@ -127,21 +126,14 @@ export function ProjectForm({ project }: { project?: Project }) {
       });
     }, 1200);
     return () => { if (autosaveTimer.current) clearTimeout(autosaveTimer.current); };
-  }, [dirty, changeRevision, name, visibility, content, kind, year, isEdit, project, autosaveRetry]);
+  }, [dirty, changeRevision, visibility, isEdit, project, autosaveRetry]);
 
   return (
     <form
       ref={formRef}
       className="admin-form"
       action={action}
-      onChange={(event) => {
-        const target = event.target as unknown as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
-        if (target.name === "name") setName(target.value);
-        if (target.name === "visibility") setVisibility(target.value);
-        if (target.name === "kind") setKind(target.value);
-        if (target.name === "year") setYear(target.value);
-        markChanged();
-      }}
+      onChange={markChanged}
       style={{
         display: "flex",
         flexDirection: "column",

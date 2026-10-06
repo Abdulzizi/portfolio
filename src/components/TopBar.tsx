@@ -68,7 +68,7 @@ export function TopBar({ home = false }: { home?: boolean }) {
         <Link href={home ? "#contact" : "/#contact"}>Contact</Link>
       </nav>
       <div className="field-nav-tools">
-        <button type="button" onClick={toggleTheme} aria-pressed={dark}>
+        <button type="button" onClick={toggleTheme}>
           {dark ? "Light" : "Dark"}
           <span className="sr-only"> mode</span>
         </button>

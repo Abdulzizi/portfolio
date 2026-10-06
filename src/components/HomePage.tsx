@@ -19,8 +19,6 @@ type Project = {
   tint: string | null;
   artVariant: number | null;
   stack: string[];
-  status: string;
-  isFeatured: boolean;
 };
 type Post = {
   id: string;
@@ -46,10 +44,6 @@ export function HomePage({
   publishedProjectCount: number;
   posts: Post[];
 }) {
-  // Merge per key: a saved socialLinks object may be partial or contain
-  // empty strings (the settings form always writes all three keys), so a
-  // whole-object `?? defaults` would leave e.g. email undefined/"" ->
-  // href="mailto:". Fall back to the default for each blank field.
   const saved = settings?.socialLinks ?? {};
   const socials = {
     email: saved.email || "jawadabdul307@gmail.com",
@@ -84,6 +78,7 @@ export function HomePage({
         >
           <WorkSection
             projects={projects}
+            indexProjects={[...featuredProjects, ...projects]}
             publishedProjectCount={publishedProjectCount}
             capabilities={capabilities}
             posts={posts}

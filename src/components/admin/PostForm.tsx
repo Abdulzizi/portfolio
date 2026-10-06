@@ -1,8 +1,7 @@
 "use client";
 
-import { useActionState, useTransition, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { createPost, updatePost, deletePost } from "@/app/actions/posts";
-import { useState } from "react";
 import { TipTapEditor } from "@/components/admin/TipTapEditor";
 import type { JSONContent } from "@tiptap/react";
 import { labelStyle, inputStyle, selectStyle } from "./admin-styles";
@@ -31,7 +30,6 @@ export function PostForm({ post }: { post?: Post }) {
   const [draftTags, setDraftTags] = useState(post?.tags?.map((t) => t.tag.name).join(", ") ?? "");
   const [status, setStatus] = useState(post?.status === "published" ? "published" : "draft");
   const [autosaveError, setAutosaveError] = useState("");
-  const [changeRevision, setChangeRevision] = useState(0);
   const [autosaveRetry, setAutosaveRetry] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -42,7 +40,6 @@ export function PostForm({ post }: { post?: Post }) {
 
   function markChanged() {
     latestRevision.current += 1;
-    setChangeRevision(latestRevision.current);
     setDirty(true);
   }
 
@@ -54,13 +51,10 @@ export function PostForm({ post }: { post?: Post }) {
       manualSaveInFlight.current = true;
       const submittedRevision = latestRevision.current;
       try {
-        // Finish an older draft save first so it cannot land after this explicit save.
         if (autosaveInFlight.current) {
           try {
             await autosaveInFlight.current;
-          } catch {
-            // An explicit save should still get a chance after an autosave failure.
-          }
+          } catch {}
         }
         const result = await updatePost(post!.id, formData);
         if (result?.error) return result;
@@ -70,7 +64,6 @@ export function PostForm({ post }: { post?: Post }) {
           setSaved(true);
           setTimeout(() => setSaved(false), 2000);
         } else if (latestStatus.current === "draft") {
-          // Changes made while the submitted snapshot was saving need a fresh autosave.
           setAutosaveRetry((retry) => retry + 1);
         }
         return {};
@@ -116,7 +109,7 @@ export function PostForm({ post }: { post?: Post }) {
       });
     }, 1200);
     return () => { if (autosaveTimer.current) clearTimeout(autosaveTimer.current); };
-  }, [dirty, changeRevision, draftTitle, draftExcerpt, draftContent, draftTags, status, isEdit, post, autosaveRetry]);
+  }, [dirty, draftTitle, draftExcerpt, draftContent, draftTags, status, isEdit, post, autosaveRetry]);
 
   return (
     <form

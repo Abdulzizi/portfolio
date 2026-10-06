@@ -7,7 +7,6 @@ import Link from "@tiptap/extension-link";
 import Image from "@tiptap/extension-image";
 import { useEffect } from "react";
 
-/** Live editorial preview and a short checklist for the currently edited entry. */
 export function EditorialTools({
   title,
   description,

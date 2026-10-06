@@ -40,7 +40,7 @@ function parseMediaInput(input: unknown, requireId = false): MediaInputResult {
 }
 
 export async function listMediaAssets(input: unknown = {}): Promise<
-  { assets: MediaAsset[]; page: number; totalPages: number; total: number } | { error: string }
+  { assets: MediaAsset[]; page: number; totalPages: number } | { error: string }
 > {
   await requireAuth();
   const query = isRecord(input) && typeof input.query === "string"
@@ -67,7 +67,7 @@ export async function listMediaAssets(input: unknown = {}): Promise<
       take: PAGE_SIZE,
       select: assetSelect,
     });
-    return { assets, page, totalPages, total };
+    return { assets, page, totalPages };
   } catch (error) {
     console.error("Media library query failed", error);
     return { error: "Could not load the media library." };

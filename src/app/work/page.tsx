@@ -14,29 +14,14 @@ type ProjectBrowseOptions = { years: number[]; kinds: string[]; technologies: st
 type ResolvedProjectFilters = { year: string; kind: string; technology: string; featured: boolean };
 
 const getProjectBrowseOptions = cache(async (): Promise<ProjectBrowseOptions> => {
-  const [yearOptions, kindOptions, technologyOptions] = await Promise.all([
-    prisma.project.groupBy({
-      by: ["year"],
-      where: { visibility: "published" },
-      orderBy: { year: "desc" },
-    }),
-    prisma.project.groupBy({
-      by: ["kind"],
-      where: { visibility: "published", kind: { not: null } },
-      orderBy: { kind: "asc" },
-    }),
-    prisma.$queryRaw<Array<{ technology: string }>>`
-      SELECT DISTINCT item.technology AS technology
-      FROM projects
-      CROSS JOIN LATERAL unnest(stack) AS item(technology)
-      WHERE visibility = 'published'
-      ORDER BY technology ASC
-    `,
-  ]);
+  const projects = await prisma.project.findMany({
+    where: { visibility: "published" },
+    select: { year: true, kind: true, stack: true },
+  });
   return {
-    years: yearOptions.map(({ year }) => year),
-    kinds: kindOptions.flatMap(({ kind }) => kind?.trim() ? [kind] : []),
-    technologies: technologyOptions.map(({ technology }) => technology),
+    years: [...new Set(projects.map(({ year }) => year))].sort((a, b) => b - a),
+    kinds: [...new Set(projects.flatMap(({ kind }) => kind?.trim() ? [kind] : []))].sort(),
+    technologies: [...new Set(projects.flatMap(({ stack }) => stack))].sort(),
   };
 });
 
@@ -100,8 +85,6 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   twitter: { card: "summary_large_image", title: "Work | A. J. Azizi", description: "Products, experiments, and systems by A. J. Azizi." },
 };
 }
-
-export const revalidate = 60;
 
 export default async function WorkPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;

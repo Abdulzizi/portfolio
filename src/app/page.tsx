@@ -27,7 +27,6 @@ export default async function Page() {
         tint: true,
         artVariant: true,
         stack: true,
-        status: true,
         isFeatured: true,
       },
     }),
@@ -52,13 +51,12 @@ export default async function Page() {
       }
     : null;
   const featuredProjects = allProjects.filter((project) => project.isFeatured).slice(0, 3);
-  const featuredIds = new Set(featuredProjects.map((project) => project.id));
 
   return (
     <HomePage
       settings={settings}
       capabilities={capabilities}
-      projects={allProjects.filter((project) => !featuredIds.has(project.id))}
+      projects={allProjects}
       featuredProjects={featuredProjects}
       publishedProjectCount={projectCount}
       posts={posts}

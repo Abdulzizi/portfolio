@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import Link from "next/link";
 import { buildBrowseHref } from "@/lib/public-browse";
 
@@ -76,11 +75,4 @@ export function ProjectFilters({
       )}
     </>
   );
-}
-
-export function FeaturedProjects({ children }: { children: ReactNode }) {
-  return <section className="featured-projects" aria-labelledby="featured-projects-title">
-    <div><p className="public-kicker">Selected / 01—</p><h2 id="featured-projects-title">Featured work</h2></div>
-    <div className="featured-project-grid">{children}</div>
-  </section>;
 }

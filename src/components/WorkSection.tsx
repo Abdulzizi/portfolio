@@ -10,7 +10,6 @@ type Project = {
   tint: string | null;
   artVariant: number | null;
   stack: string[];
-  status: string;
 };
 type Capability = { id: string; heading: string; description: string };
 type Post = {
@@ -24,11 +23,13 @@ type Post = {
 
 export function WorkSection({
   projects,
+  indexProjects,
   publishedProjectCount,
   capabilities,
   posts,
 }: {
   projects: Project[];
+  indexProjects: Project[];
   publishedProjectCount: number;
   capabilities: Capability[];
   posts: Post[];
@@ -125,7 +126,7 @@ export function WorkSection({
           <p>Light and dark themes, whichever suits the hour.</p>
         </article>
 
-        {!projects.length && (
+        {publishedProjectCount === 0 && (
           <article className="feed-card feed-empty">
             <span>Work / 000</span>
             <h2>The first public case file is still on the desk.</h2>
@@ -140,7 +141,7 @@ export function WorkSection({
           <span>Detail</span>
           <span>Year</span>
         </header>
-        {projects.map((project, index) => (
+        {indexProjects.map((project, index) => (
           <Link href={`/work/${project.slug}`} key={project.id}>
             <span>P—{String(index + 1).padStart(2, "0")}</span>
             <b>{project.name}</b>

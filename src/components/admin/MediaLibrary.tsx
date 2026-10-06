@@ -101,7 +101,14 @@ export function MediaLibrary({ onInsert }: { onInsert?: (asset: Pick<Asset, "url
   }
 
   return (
-    <section aria-label="Media library" style={{ display: "grid", gap: 14 }}>
+    <section
+      aria-label="Media library"
+      onChange={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && event.target instanceof HTMLInputElement) event.preventDefault();
+      }}
+      style={{ display: "grid", gap: 14 }}
+    >
       <div>
         <p style={{ margin: "0 0 6px", font: "700 11px var(--font-geist-mono), monospace" }}>IMAGE LIBRARY</p>
         <p style={{ margin: 0, color: "var(--muted)", fontSize: 12 }}>Save image URLs over HTTPS with reusable alt text. Files remain hosted by their existing provider.</p>

@@ -44,8 +44,6 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 };
 }
 
-export const revalidate = 60;
-
 export default async function BlogPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
   const { query, selectedTag, where } = await resolveBlogFilters(params);
